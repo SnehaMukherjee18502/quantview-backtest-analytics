@@ -1,0 +1,60 @@
+export type Trade = {
+  id: string;
+  symbol: string;
+  side: "Long" | "Short";
+  entry: number;
+  exit: number;
+  quantity: number;
+  pnl: number;
+  returnPct: number;
+  status: "Closed" | "Stopped" | "Target";
+  entryTime: string;
+  exitTime: string;
+  holdingPeriodH: number;
+  commission: number;
+  slippage: number;
+};
+export type EquityPoint = { date: string; equity: number; drawdown: number };
+export type DailyReturn = { date: string; ret: number };
+export type Metrics = {
+  netProfit: number;
+  totalReturn: number;
+  initialCapital: number;
+  endingCapital: number;
+  sharpe: number;
+  sortino: number;
+  calmar: number;
+  winRate: number;
+  profitFactor: number;
+  recovery: number;
+  maxDrawdown: number;
+  expectancy: number;
+  avgWin: number;
+  avgLoss: number;
+};
+export type Disclosure = {
+  id: string;
+  category: string;
+  title: string;
+  body: string;
+  order: number;
+};
+export type Backtest = {
+  strategy: {
+    id: string;
+    name: string;
+    code: string;
+    version: string;
+    status: "Live-Paper" | "Live" | "Archived";
+    description: string;
+    universe: string;
+    timeframe: string;
+    lastUpdated: string;
+    inception: string;
+  };
+  metrics: Metrics;
+  equity: EquityPoint[];
+  daily: DailyReturn[];
+  trades: Trade[];
+  disclosures: Disclosure[];
+};

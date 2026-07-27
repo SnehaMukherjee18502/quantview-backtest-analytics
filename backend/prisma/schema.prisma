@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum StrategyStatus {
+  LIVE_PAPER
+  LIVE
+  ARCHIVED
+}
+
+enum TradeSide {
+  LONG
+  SHORT
+}
+
+enum TradeStatus {
+  CLOSED
+  STOPPED
+  TARGET
+}
+
+enum DisclosureCategory {
+  RISK
+  DATA
+  BACKTEST
+  SOURCES
+}
+
+model Strategy {
+  id            String         @id @default(uuid()) @db.Uuid
+  code          String         @unique @db.VarChar(32)
+  name          String         @db.VarChar(160)
+  version       String         @db.VarChar(32)
+  status        StrategyStatus
+  description   String         @db.Text
+  universe      String         @db.VarChar(255)
+  timeframe     String         @db.VarChar(64)
+  inceptionDate DateTime       @db.Date
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  portfolios    Portfolio[]
+  disclosures   Disclosure[]
+
+  @@map("strategies")
+}
+
+model Portfolio {
+  id                 String              @id @default(uuid()) @db.Uuid
+  strategyId         String              @db.Uuid
+  name               String              @db.VarChar(160)
+  currency           String              @db.Char(3)
+  initialCapital     Decimal             @db.Decimal(20, 4)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(3)
+  strategy           Strategy            @relation(fields: [strategyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  equityHistory      EquityHistory[]
+  trades             Trade[]
+  performanceMetrics PerformanceMetric[]
+
+  @@unique([strategyId, name])
+  @@map("portfolios")
+}
+
+model EquityHistory {
+  id            String           @id @default(uuid()) @db.Uuid
+  portfolioId   String           @db.Uuid
+  valuationDate DateTime         @db.Date
+  netAssetValue Decimal          @db.Decimal(20, 4)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  portfolio     Portfolio        @relation(fields: [portfolioId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  drawdown      DrawdownHistory?
+  dailyReturn   DailyReturn?
+
+  @@unique([portfolioId, valuationDate])
+  @@map("equity_history")
+}
+
+model DrawdownHistory {
+  id              String        @id @default(uuid()) @db.Uuid
+  equityHistoryId String        @unique @db.Uuid
+  drawdownValue   Decimal       @db.Decimal(12, 8)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  equityHistory   EquityHistory @relation(fields: [equityHistoryId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("drawdown_history")
+}
+
+model DailyReturn {
+  id              String        @id @default(uuid()) @db.Uuid
+  equityHistoryId String        @unique @db.Uuid
+  returnRate      Decimal       @db.Decimal(12, 8)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  equityHistory   EquityHistory @relation(fields: [equityHistoryId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("daily_returns")
+}
+
+model Trade {
+  id             String      @id @default(uuid()) @db.Uuid
+  portfolioId    String      @db.Uuid
+  tradeReference String      @db.VarChar(64)
+  symbol         String      @db.VarChar(24)
+  side           TradeSide
+  status         TradeStatus
+  entryPrice     Decimal     @db.Decimal(20, 6)
+  exitPrice      Decimal     @db.Decimal(20, 6)
+  quantity       Decimal     @db.Decimal(20, 6)
+  pnl            Decimal     @db.Decimal(20, 4)
+  returnRate     Decimal     @db.Decimal(12, 8)
+  commission     Decimal     @db.Decimal(20, 4)
+  slippage       Decimal     @db.Decimal(20, 4)
+  entryAt        DateTime    @db.Timestamptz(3)
+  exitAt         DateTime    @db.Timestamptz(3)
+  createdAt      DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
+  portfolio      Portfolio   @relation(fields: [portfolioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([portfolioId, tradeReference])
+  @@index([portfolioId, exitAt])
+  @@index([portfolioId, symbol])
+  @@map("trades")
+}
+
+model PerformanceMetric {
+  id             String    @id @default(uuid()) @db.Uuid
+  portfolioId    String    @db.Uuid
+  calculatedAt   DateTime  @default(now()) @db.Timestamptz(3)
+  sharpeRatio    Decimal   @db.Decimal(16, 8)
+  sortinoRatio   Decimal   @db.Decimal(16, 8)
+  calmarRatio    Decimal   @db.Decimal(16, 8)
+  winRate        Decimal   @db.Decimal(12, 8)
+  profitFactor   Decimal   @db.Decimal(16, 8)
+  recoveryFactor Decimal   @db.Decimal(16, 8)
+  maxDrawdown    Decimal   @db.Decimal(12, 8)
+  expectancy     Decimal   @db.Decimal(20, 4)
+  averageWin     Decimal   @db.Decimal(20, 4)
+  averageLoss    Decimal   @db.Decimal(20, 4)
+  portfolio      Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([portfolioId, calculatedAt])
+  @@map("performance_metrics")
+}
+
+model Disclosure {
+  id           String             @id @default(uuid()) @db.Uuid
+  strategyId   String             @db.Uuid
+  category     DisclosureCategory
+  title        String             @db.VarChar(160)
+  content      String             @db.Text
+  displayOrder Int
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @db.Timestamptz(3)
+  strategy     Strategy           @relation(fields: [strategyId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([strategyId, displayOrder])
+  @@map("disclosures")
+}

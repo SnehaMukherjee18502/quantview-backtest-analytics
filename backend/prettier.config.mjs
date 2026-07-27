@@ -1,0 +1,8 @@
+export default {
+  printWidth: 110,
+  tabWidth: 2,
+  semi: true,
+  singleQuote: false,
+  trailingComma: "all",
+  endOfLine: "lf",
+};
